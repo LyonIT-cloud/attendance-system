@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getFirestore, collection, addDoc, getDocs, updateDoc, setDoc, doc, getDoc, query, orderBy, where, deleteDoc, serverTimestamp, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getFirestore, collection, addDoc, getDocs, updateDoc, setDoc, doc, getDoc, query, orderBy, where, deleteDoc, serverTimestamp, limit, writeBatch, Timestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 const firebaseConfig = {
     apiKey: "AIzaSyAzRmuyxGJSip4k2VANAuUtuJLf25Ft9Pc",
@@ -248,6 +248,174 @@ window.uploadEmployeeExcel = async () => {
 
     reader.readAsArrayBuffer(file);
 };
+
+// 🏖️ 將「日:時:分」(8hr/日) 或數字轉為總分鐘數
+function parseAnnualLeaveToMinutes(val) {
+    if (val === undefined || val === null || val === "") return 0;
+    if (typeof val === "number" && !isNaN(val)) {
+        return Math.round(val * 60);
+    }
+    const str = String(val).trim();
+    if (str.includes(":")) {
+        const parts = str.split(":").map(Number);
+        const days = parts[0] || 0;
+        const hours = parts[1] || 0;
+        const mins = parts[2] || 0;
+        return Math.round((days * 8 + hours) * 60 + mins);
+    }
+    const num = parseFloat(str);
+    return isNaN(num) ? 0 : Math.round(num * 60);
+}
+
+// 🏖️ 將總分鐘數格式化為「X 日 Y 時 Z 分 (總計 H 小時 M 分)」
+function formatLeaveMinutesDetail(totalMins) {
+    const sign = totalMins < 0 ? "-" : "";
+    const absMins = Math.abs(Math.round(totalMins));
+    const totalHours = Math.floor(absMins / 60);
+    const remMins = absMins % 60;
+    const days = Math.floor(totalHours / 8);
+    const hours = totalHours % 8;
+    return `${sign}${days}日 ${hours}時 ${remMins}分 (${sign}${totalHours}時${remMins}分)`;
+}
+
+// 🏖️ 批次匯入特休基準剩餘時數 Excel
+window.uploadAnnualLeaveExcel = async () => {
+    const fileInput = document.getElementById('annualLeaveExcelFile');
+    if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+        return alert("請先選擇要上傳的特休 Excel 檔案！");
+    }
+
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+
+    reader.onload = async (e) => {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const targetSheet = workbook.SheetNames.includes("2026特休剩餘時數")
+                ? "2026特休剩餘時數"
+                : workbook.SheetNames[0];
+            const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[targetSheet]);
+
+            if (!jsonData || jsonData.length === 0) {
+                return alert("❌ 錯誤：Excel 內容為空！");
+            }
+
+            const batchTimestamp = Timestamp.now();
+            let batch = writeBatch(db);
+            let batchCount = 0;
+            let syncedCount = 0;
+
+            for (const row of jsonData) {
+                const rawCode = String(row['員工編號'] || row['工號'] || row['empId'] || row['ID'] || '').trim();
+                if (!rawCode || rawCode === "合計") continue;
+
+                const upperId = rawCode.toUpperCase();
+                const yearVal = String(row['年度'] || row['year'] || '2026').trim();
+                const rawRemain = row['剩餘時數'] ?? row['剩餘時數(日:時:分)'] ?? 0;
+                const baseMinutes = parseAnnualLeaveToMinutes(rawRemain);
+
+                const refDoc = doc(db, "annualLeave", upperId);
+                batch.set(refDoc, {
+                    empId: upperId,
+                    year: yearVal,
+                    rawRemain: String(rawRemain).trim(),
+                    baseMinutes: baseMinutes,
+                    importedAt: batchTimestamp,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+
+                syncedCount++;
+                batchCount++;
+
+                if (batchCount >= 400) {
+                    await batch.commit();
+                    batch = writeBatch(db);
+                    batchCount = 0;
+                }
+            }
+
+            if (batchCount > 0) {
+                await batch.commit();
+            }
+
+            alert(`🎉 特休基準同步完成！共更新 ${syncedCount} 筆員工資料。\n未來新批准的特休將自動扣除，銷假或退件則自動回補。`);
+            fileInput.value = "";
+            if (document.getElementById('page-personal').classList.contains('active')) {
+                const currentQ = document.getElementById('queryEmpId').value.trim().toUpperCase();
+                if (currentQ) await loadPersonalAnnualLeave(currentQ, personalRecords);
+            }
+        } catch (err) {
+            alert("❌ 匯入特休 Excel 失敗：" + err.message);
+        }
+    };
+
+    reader.readAsArrayBuffer(file);
+};
+
+// 🏖️ 取得假單的核准／異動時間毫秒數（用於比對是否晚於特休基準匯入時間）
+function getRecordApprovalMillis(record) {
+    if (record.approveTime) {
+        const parsedApprove = Date.parse(String(record.approveTime).replace(/-/g, '/'));
+        if (!isNaN(parsedApprove)) return parsedApprove;
+    }
+    if (record.updatedAt?.toMillis) return record.updatedAt.toMillis();
+    if (typeof record.updatedAt === "number") return record.updatedAt;
+    if (typeof record.updatedAt === "string") {
+        const p = Date.parse(record.updatedAt);
+        if (!isNaN(p)) return p;
+    }
+    if (record.createdAt?.toMillis) return record.createdAt.toMillis();
+    return 0;
+}
+
+// 🏖️ 查詢個人特休時數（僅計算已批准假單，銷假/退件自動回補）
+async function loadPersonalAnnualLeave(upperEmpId, records) {
+    const box = document.getElementById('personalLeaveSummary');
+    if (!box) return;
+
+    try {
+        const snap = await getDoc(doc(db, "annualLeave", upperEmpId));
+        if (!snap.exists()) {
+            box.style.display = "none";
+            return;
+        }
+
+        const leaveDoc = snap.data();
+        const baseMins = Number(leaveDoc.baseMinutes || 0);
+        const importedAtMillis = leaveDoc.importedAt?.toMillis
+            ? leaveDoc.importedAt.toMillis()
+            : (typeof leaveDoc.importedAt === "number" ? leaveDoc.importedAt : 0);
+
+        const usedMins = (records || [])
+            .filter(r => {
+                if (r.leaveType !== "特休" || r.status !== "批准") return false;
+                if (!importedAtMillis) return true;
+                return getRecordApprovalMillis(r) >= importedAtMillis;
+            })
+            .reduce((sum, r) => {
+                if (typeof r.duration === "number" && !isNaN(r.duration)) {
+                    return sum + r.duration;
+                }
+                const sd = safeGet(r, ['sDate', 'startDate']);
+                const st = safeGet(r, ['sTime', 'startTime']);
+                const ed = safeGet(r, ['eDate', 'endDate']);
+                const et = safeGet(r, ['eTime', 'endTime']);
+                return sum + coreCalcMinutes(sd, st, ed, et);
+            }, 0);
+
+        const remainMins = baseMins - usedMins;
+
+        document.getElementById('leaveYearBadge').innerText = `年度：${leaveDoc.year || '2026'}`;
+        document.getElementById('leaveBaseText').innerText = formatLeaveMinutesDetail(baseMins);
+        document.getElementById('leaveUsedText').innerText = formatLeaveMinutesDetail(usedMins);
+        document.getElementById('leaveRemainText').innerText = formatLeaveMinutesDetail(remainMins);
+        box.style.display = "block";
+    } catch (e) {
+        console.error("查詢特休時數失敗", e);
+        box.style.display = "none";
+    }
+}
 
 window.changeLanguage = (lang) => {
     const elements = document.querySelectorAll('[data-vi]');
@@ -614,7 +782,11 @@ window.deleteRecord = async (docId) => {
         allRecords = allRecords.filter(r => r.docId !== docId);
         personalRecords = personalRecords.filter(r => r.docId !== docId);
         window.applyFilters();
-        if (document.getElementById('page-personal').classList.contains('active')) window.renderPersonalTable();
+        if (document.getElementById('page-personal').classList.contains('active')) {
+            window.renderPersonalTable();
+            const currentQ = document.getElementById('queryEmpId').value.trim().toUpperCase();
+            if (currentQ) await loadPersonalAnnualLeave(currentQ, personalRecords);
+        }
     } catch (e) { alert("刪除失敗：" + e.message); }
 };
 
@@ -831,16 +1003,18 @@ window.bulkApprove = async () => {
 window.searchPersonalRecords = async () => {
     const rawQueryId = document.getElementById('queryEmpId').value.trim();
     if (!rawQueryId) return alert("請輸入工號！");
+    const upperQueryId = rawQueryId.toUpperCase();
     const tbody = document.getElementById('personalTableBody'), resultArea = document.getElementById('personalResultArea');
     tbody.innerHTML = '<tr><td colspan="9" style="text-align:center">查詢中...</td></tr>';
     resultArea.style.display = 'block';
     try {
-        const q1 = query(collection(db, "formEntries"), where("id", "==", rawQueryId)), q2 = query(collection(db, "formEntries"), where("id", "==", rawQueryId.toUpperCase()));
+        const q1 = query(collection(db, "formEntries"), where("id", "==", rawQueryId)), q2 = query(collection(db, "formEntries"), where("id", "==", upperQueryId));
         const [snap1, snap2] = await Promise.all([getDocs(q1), getDocs(q2)]);
         const resultMap = new Map();
         [...snap1.docs, ...snap2.docs].forEach(d => resultMap.set(d.id, { docId: d.id, ...d.data() }));
         personalRecords = Array.from(resultMap.values()).sort((a, b) => (safeGet(b, ['sDate', 'startDate']) || "").localeCompare(safeGet(a, ['sDate', 'startDate']) || ""));
         window.renderPersonalTable();
+        await loadPersonalAnnualLeave(upperQueryId, personalRecords);
     } catch (e) { tbody.innerHTML = `<tr><td colspan="9">查詢失敗：${e.message}</td></tr>`; }
 };
 
@@ -991,14 +1165,16 @@ window.saveToCloud = async () => {
         if (isEdit) {
             entryData.status = "審核中";
             await updateDoc(doc(db, "formEntries", document.getElementById('editDocId').value), entryData);
+            alert("操作成功！");
+            window.location.reload();
         } else {
             entryData.status = "審核中"; entryData.createdAt = serverTimestamp();
             await addDoc(collection(db, "formEntries"), entryData);
             sendEmailNotification(entryData);
+            alert("操作成功！");
+            setTimeout(() => {
+                window.location.reload();
+            }, 600);
         }
-        alert("操作成功！"); window.resetForm();
-        if (isApprovalListAuth) window.loadAllRecords();
-        if (document.getElementById('page-personal').classList.contains('active')) window.searchPersonalRecords();
-        if (document.getElementById('page-admin').classList.contains('active')) window.loadAdminData();
     } catch (e) { alert("失敗：" + e.message); } finally { btn.disabled = false; btn.innerText = "確認送出申請"; }
 };
