@@ -357,7 +357,15 @@ window.changeAdminPage = (step) => {
 let fetchNameTimeout = null;
 
 window.autoFetchName = async () => {
-    const rawEmpId = document.getElementById('empId').value.trim();
+    const empIdInput = document.getElementById('empId');
+    const cursorStart = empIdInput.selectionStart;
+    const cursorEnd = empIdInput.selectionEnd;
+    empIdInput.value = empIdInput.value.toUpperCase();
+    if (cursorStart !== null && cursorEnd !== null) {
+        empIdInput.setSelectionRange(cursorStart, cursorEnd);
+    }
+
+    const rawEmpId = empIdInput.value.trim();
     const nameInput = document.getElementById('empName');
     const deptInput = document.getElementById('dept');
     
@@ -554,7 +562,7 @@ window.exportMonthExcel = async () => {
             if (!sDate || !sDate.startsWith(exportMonth)) return;
             let empId = String(r.id || "").trim();
             const firstChar = empId.charAt(0).toUpperCase(); 
-            if (['F', 'X', 'H', 'G'].includes(firstChar)) { empId = firstChar.toLowerCase() + empId.slice(1); }
+            if (['F', 'X', 'H', 'G', 'Y'].includes(firstChar)) { empId = firstChar.toLowerCase() + empId.slice(1); }
             const dMin = coreCalcMinutes(sDate, safeGet(r, ['sTime', 'startTime']), safeGet(r, ['eDate', 'endDate']), safeGet(r, ['eTime', 'endTime']));
             const formattedDuration = String(Math.floor(dMin / 60)).padStart(3, '0') + ':' + String(dMin % 60).padStart(2, '0');
             exportData.push([empId, r.name || "", r.leaveType || "", sDate, sDate, safeGet(r, ['sTime', 'startTime']), safeGet(r, ['eDate', 'endDate']), safeGet(r, ['eTime', 'endTime']), { t: 's', v: formattedDuration }, "", "", r.reason || "", r.dept || "", r.approveTime || ""]);
@@ -927,7 +935,7 @@ const compressImage = (file) => {
 
 window.saveToCloud = async () => {
     if(document.getElementById('hasSelectedShift').value !== "true") return alert("請先點選班別！");
-    const empId = document.getElementById('empId').value.trim();
+    const empId = document.getElementById('empId').value.trim().toUpperCase();
     const empNameVal = document.getElementById('empName').value.trim();
     const deptVal = document.getElementById('dept').value;
 
