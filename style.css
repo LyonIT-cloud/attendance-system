@@ -39,19 +39,24 @@
 
 .xmas-cord {
     width: 1.5px;
-    height: var(--cord-len, 16px);
+    height: var(--cord-len, 14px);
     background: linear-gradient(to bottom, rgba(255, 255, 255, 0.85), rgba(253, 224, 71, 0.9));
 }
 
 .xmas-ornament {
-    width: var(--orn-size, 32px);
-    height: var(--orn-size, 32px);
-    filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.35));
+    width: 30px;
+    height: 30px;
+    max-width: 34px;
+    max-height: 34px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
 }
 
 .xmas-ornament svg {
-    width: 100%;
-    height: 100%;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 34px !important;
+    max-height: 34px !important;
     display: block;
 }
 
