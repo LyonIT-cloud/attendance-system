@@ -16,70 +16,65 @@
     backdrop-filter: blur(5px);
 }
 
-/* 🎄 網頁周圍聖誕小吊飾 */
-.xmas-perimeter {
+/* 🎄 聖誕垂落感頂部裝飾 */
+.xmas-cascade-banner {
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
     width: 100%;
-    height: 100%;
+    height: 190px;
     pointer-events: none;
     z-index: 950;
     overflow: hidden;
 }
 
-.xmas-hanger {
-    position: fixed;
+.xmas-garland-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 96px;
+}
+
+.xmas-cascade-drop {
+    position: absolute;
+    top: 6px;
     display: flex;
     flex-direction: column;
     align-items: center;
     transform-origin: top center;
-    animation: xmasSwing var(--swing-duration, 4.2s) ease-in-out var(--swing-delay, 0s) infinite alternate;
+    animation: xmasCascadeSwing var(--swing-duration, 4s) ease-in-out var(--swing-delay, 0s) infinite alternate;
     will-change: transform;
 }
 
-.xmas-cord {
-    width: 1.5px;
-    height: var(--cord-len, 14px);
-    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.85), rgba(253, 224, 71, 0.9));
+/* 金色串珠垂落線 */
+.xmas-beaded-cord {
+    width: 3px;
+    background-image: radial-gradient(circle, #fef08a 1.3px, transparent 1.5px);
+    background-size: 3px 6px;
+    background-repeat: repeat-y;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 
-.xmas-ornament {
-    width: 30px;
-    height: 30px;
-    max-width: 34px;
-    max-height: 34px;
+.xmas-charm {
     flex-shrink: 0;
     filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
 }
 
-.xmas-ornament svg {
+.xmas-charm svg {
     width: 100% !important;
     height: 100% !important;
-    max-width: 34px !important;
-    max-height: 34px !important;
+    max-width: 38px !important;
+    max-height: 38px !important;
     display: block;
 }
 
-.xmas-snowflake svg {
-    animation: xmasSpin var(--spin-duration, 10s) linear infinite;
-    transform-origin: center;
-}
-
-@keyframes xmasSwing {
+@keyframes xmasCascadeSwing {
     0% {
-        transform: rotate(-6deg);
+        transform: rotate(-4.5deg);
     }
     100% {
-        transform: rotate(6deg);
-    }
-}
-
-@keyframes xmasSpin {
-    0% {
-        transform: rotate(0deg);
-    }
-    100% {
-        transform: rotate(360deg);
+        transform: rotate(4.5deg);
     }
 }
 
