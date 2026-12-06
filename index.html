@@ -346,7 +346,7 @@
 
                 const ornaments = {
                     ballRed: `
-                        <svg viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <svg width="32" height="32" viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <rect x="27" y="4" width="10" height="8" rx="2" fill="#facc15"/>
                             <circle cx="32" cy="42" r="26" fill="#dc2626"/>
                             <circle cx="23" cy="32" r="6" fill="#fca5a5" fill-opacity="0.55"/>
@@ -354,7 +354,7 @@
                         </svg>
                     `,
                     ballGold: `
-                        <svg viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <svg width="32" height="32" viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <rect x="27" y="4" width="10" height="8" rx="2" fill="#e2e8f0"/>
                             <circle cx="32" cy="42" r="26" fill="#eab308"/>
                             <circle cx="22" cy="31" r="6" fill="#fef9c3" fill-opacity="0.65"/>
@@ -362,7 +362,7 @@
                         </svg>
                     `,
                     ballGreen: `
-                        <svg viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <svg width="32" height="32" viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <rect x="27" y="4" width="10" height="8" rx="2" fill="#facc15"/>
                             <circle cx="32" cy="42" r="26" fill="#16a34a"/>
                             <circle cx="23" cy="32" r="6" fill="#86efac" fill-opacity="0.5"/>
@@ -370,7 +370,7 @@
                         </svg>
                     `,
                     snowflake: `
-                        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <svg width="30" height="30" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <g stroke="#e0f2fe" stroke-width="3" stroke-linecap="round">
                                 <line x1="32" y1="6" x2="32" y2="58"/>
                                 <line x1="6" y1="32" x2="58" y2="32"/>
@@ -385,7 +385,7 @@
                         </svg>
                     `,
                     candyCane: `
-                        <svg viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <svg width="32" height="32" viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <path d="M22 64V24C22 14.0589 30.0589 6 40 6C49.9411 6 58 14.0589 58 24" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
                             <path d="M22 64V24C22 14.0589 30.0589 6 40 6C49.9411 6 58 14.0589 58 24" stroke="#ef4444" stroke-width="10" stroke-linecap="round" stroke-dasharray="9 9"/>
                         </svg>
@@ -405,6 +405,7 @@
                     hanger.className = 'xmas-hanger';
                     hanger.style.left = `${Math.round(xPx)}px`;
                     hanger.style.top = `${Math.round(yPx)}px`;
+                    hanger.style.width = `${sizePx}px`;
                     hanger.style.setProperty('--cord-len', `${cordPx}px`);
                     hanger.style.setProperty('--orn-size', `${sizePx}px`);
                     hanger.style.setProperty('--swing-duration', swingDuration);
@@ -415,6 +416,8 @@
 
                     const ornament = document.createElement('div');
                     ornament.className = `xmas-ornament${type === 'snowflake' ? ' xmas-snowflake' : ''}`;
+                    ornament.style.width = `${sizePx}px`;
+                    ornament.style.height = `${sizePx}px`;
                     ornament.innerHTML = ornaments[type];
 
                     hanger.appendChild(cord);
@@ -428,8 +431,8 @@
                 const topCount = Math.max(4, Math.min(12, Math.floor((width - 140) / 140)));
                 for (let i = 0; i < topCount; i++) {
                     const type = sequence[idx % sequence.length];
-                    const sizePx = isMobile ? 28 : (type === 'snowflake' ? 30 : 34);
-                    const cordPx = isMobile ? 12 : (14 + ((idx * 7) % 16));
+                    const sizePx = isMobile ? 26 : (type === 'snowflake' ? 28 : 32);
+                    const cordPx = isMobile ? 10 : (12 + ((idx * 6) % 12));
                     const usableWidth = Math.max(120, width - 160);
                     const xPx = 20 + (usableWidth / topCount) * i + (usableWidth / topCount) * 0.5 - sizePx / 2;
                     createPiece(idx++, type, xPx, 2, sizePx, cordPx);
@@ -439,8 +442,8 @@
                 const sideCount = Math.max(3, Math.min(7, Math.floor((height - 140) / 150)));
                 for (let i = 0; i < sideCount; i++) {
                     const type = sequence[idx % sequence.length];
-                    const sizePx = isMobile ? 26 : (type === 'snowflake' ? 28 : 32);
-                    const cordPx = isMobile ? 10 : 12;
+                    const sizePx = isMobile ? 24 : (type === 'snowflake' ? 26 : 30);
+                    const cordPx = isMobile ? 8 : 10;
                     const usableHeight = Math.max(120, height - 160);
                     const yPx = 75 + (usableHeight / sideCount) * i;
                     createPiece(idx++, type, 4, yPx, sizePx, cordPx);
@@ -449,8 +452,8 @@
                 // 3. 右側邊緣
                 for (let i = 0; i < sideCount; i++) {
                     const type = sequence[idx % sequence.length];
-                    const sizePx = isMobile ? 26 : (type === 'snowflake' ? 28 : 32);
-                    const cordPx = isMobile ? 10 : 12;
+                    const sizePx = isMobile ? 24 : (type === 'snowflake' ? 26 : 30);
+                    const cordPx = isMobile ? 8 : 10;
                     const usableHeight = Math.max(120, height - 160);
                     const yPx = 95 + (usableHeight / sideCount) * i;
                     const xPx = Math.max(0, width - sizePx - 6);
@@ -461,8 +464,8 @@
                 const bottomCount = Math.max(4, Math.min(12, Math.floor((width - 80) / 145)));
                 for (let i = 0; i < bottomCount; i++) {
                     const type = sequence[idx % sequence.length];
-                    const sizePx = isMobile ? 26 : (type === 'snowflake' ? 28 : 32);
-                    const cordPx = isMobile ? 10 : 12;
+                    const sizePx = isMobile ? 24 : (type === 'snowflake' ? 26 : 30);
+                    const cordPx = isMobile ? 8 : 10;
                     const usableWidth = Math.max(100, width - 80);
                     const xPx = 40 + (usableWidth / bottomCount) * i + (usableWidth / bottomCount) * 0.5 - sizePx / 2;
                     const yPx = Math.max(0, height - sizePx - 20);
