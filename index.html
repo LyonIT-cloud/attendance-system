@@ -28,6 +28,9 @@
         </div>
     </div>
 
+    <!-- 🎄 整個畫面頂部聖誕吊飾（聖誕球 / 雪花 / 拐杖糖） -->
+    <div id="xmas-garland" class="xmas-garland" aria-hidden="true"></div>
+
     <div class="lang-switcher">
         <button class="btn-lang" onclick="changeLanguage('zh')">繁體</button>
         <button class="btn-lang" onclick="changeLanguage('vi')">Tiếng Việt</button>
@@ -326,6 +329,110 @@
         </div>
     </div>
 
+    <script>
+        (function initChristmasTopGarland() {
+            function renderGarland() {
+                const container = document.getElementById('xmas-garland');
+                if (!container) return;
+
+                const isDecember = new Date().getMonth() === 11;
+                if (!isDecember) {
+                    container.style.display = 'none';
+                    return;
+                }
+
+                container.style.display = 'block';
+                container.innerHTML = '';
+
+                const wire = document.createElement('div');
+                wire.className = 'xmas-wire';
+                container.appendChild(wire);
+
+                const ornaments = {
+                    ballRed: `
+                        <svg viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="27" y="4" width="10" height="8" rx="2" fill="#facc15"/>
+                            <circle cx="32" cy="42" r="26" fill="#dc2626"/>
+                            <circle cx="23" cy="32" r="6" fill="#fca5a5" fill-opacity="0.55"/>
+                            <path d="M8 38C18 46 46 46 56 38" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>
+                        </svg>
+                    `,
+                    ballGold: `
+                        <svg viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="27" y="4" width="10" height="8" rx="2" fill="#e2e8f0"/>
+                            <circle cx="32" cy="42" r="26" fill="#eab308"/>
+                            <circle cx="22" cy="31" r="6" fill="#fef9c3" fill-opacity="0.65"/>
+                            <path d="M10 48L54 36" stroke="#ffffff" stroke-width="2.5" stroke-opacity="0.6" stroke-linecap="round"/>
+                        </svg>
+                    `,
+                    ballGreen: `
+                        <svg viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="27" y="4" width="10" height="8" rx="2" fill="#facc15"/>
+                            <circle cx="32" cy="42" r="26" fill="#16a34a"/>
+                            <circle cx="23" cy="32" r="6" fill="#86efac" fill-opacity="0.5"/>
+                            <circle cx="32" cy="42" r="14" stroke="#fef08a" stroke-width="2" stroke-dasharray="4 4"/>
+                        </svg>
+                    `,
+                    snowflake: `
+                        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <g stroke="#e0f2fe" stroke-width="3" stroke-linecap="round">
+                                <line x1="32" y1="6" x2="32" y2="58"/>
+                                <line x1="6" y1="32" x2="58" y2="32"/>
+                                <line x1="13.6" y1="13.6" x2="50.4" y2="50.4"/>
+                                <line x1="50.4" y1="13.6" x2="13.6" y2="50.4"/>
+                                <path d="M26 12L32 18L38 12"/>
+                                <path d="M26 52L32 46L38 52"/>
+                                <path d="M12 26L18 32L12 38"/>
+                                <path d="M52 26L46 32L52 38"/>
+                            </g>
+                            <circle cx="32" cy="32" r="4" fill="#ffffff"/>
+                        </svg>
+                    `,
+                    candyCane: `
+                        <svg viewBox="0 0 64 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M22 64V24C22 14.0589 30.0589 6 40 6C49.9411 6 58 14.0589 58 24" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+                            <path d="M22 64V24C22 14.0589 30.0589 6 40 6C49.9411 6 58 14.0589 58 24" stroke="#ef4444" stroke-width="10" stroke-linecap="round" stroke-dasharray="9 9"/>
+                        </svg>
+                    `
+                };
+
+                const sequence = ['ballRed', 'snowflake', 'candyCane', 'ballGold', 'snowflake', 'ballGreen'];
+                const count = Math.max(5, Math.min(16, Math.floor(window.innerWidth / 110)));
+                const step = 100 / count;
+
+                for (let i = 0; i < count; i++) {
+                    const type = sequence[i % sequence.length];
+                    const centerPercent = step * i + step * 0.5;
+                    const cordLen = 22 + ((i * 13) % 34);
+                    const ornSize = type === 'snowflake' ? 36 : 44;
+                    const swingDuration = (3.6 + (i % 4) * 0.65).toFixed(2) + 's';
+                    const swingDelay = ((i % 5) * -0.45).toFixed(2) + 's';
+
+                    const hanger = document.createElement('div');
+                    hanger.className = 'xmas-hanger';
+                    hanger.style.left = `calc(${centerPercent}% - ${ornSize / 2}px)`;
+                    hanger.style.setProperty('--cord-len', `${cordLen}px`);
+                    hanger.style.setProperty('--orn-size', `${ornSize}px`);
+                    hanger.style.setProperty('--swing-duration', swingDuration);
+                    hanger.style.setProperty('--swing-delay', swingDelay);
+
+                    const cord = document.createElement('div');
+                    cord.className = 'xmas-cord';
+
+                    const ornament = document.createElement('div');
+                    ornament.className = `xmas-ornament${type === 'snowflake' ? ' xmas-snowflake' : ''}`;
+                    ornament.innerHTML = ornaments[type];
+
+                    hanger.appendChild(cord);
+                    hanger.appendChild(ornament);
+                    container.appendChild(hanger);
+                }
+            }
+
+            window.addEventListener('DOMContentLoaded', renderGarland);
+            window.addEventListener('resize', renderGarland);
+        })();
+    </script>
     <script type="module" src="app.js"></script>
 </body>
 </html>
