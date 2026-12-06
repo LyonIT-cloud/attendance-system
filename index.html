@@ -28,8 +28,8 @@
         </div>
     </div>
 
-    <!-- 🎄 整個畫面頂部聖誕吊飾（聖誕球 / 雪花 / 拐杖糖） -->
-    <div id="xmas-garland" class="xmas-garland" aria-hidden="true"></div>
+    <!-- 🎄 網頁周圍聖誕小吊飾（頂部、左右兩側、底部 / 聖誕球、雪花、拐杖糖） -->
+    <div id="xmas-perimeter" class="xmas-perimeter" aria-hidden="true"></div>
 
     <div class="lang-switcher">
         <button class="btn-lang" onclick="changeLanguage('zh')">繁體</button>
@@ -330,9 +330,9 @@
     </div>
 
     <script>
-        (function initChristmasTopGarland() {
-            function renderGarland() {
-                const container = document.getElementById('xmas-garland');
+        (function initChristmasPerimeter() {
+            function renderPerimeterOrnaments() {
+                const container = document.getElementById('xmas-perimeter');
                 if (!container) return;
 
                 const isDecember = new Date().getMonth() === 11;
@@ -343,10 +343,6 @@
 
                 container.style.display = 'block';
                 container.innerHTML = '';
-
-                const wire = document.createElement('div');
-                wire.className = 'xmas-wire';
-                container.appendChild(wire);
 
                 const ornaments = {
                     ballRed: `
@@ -397,22 +393,20 @@
                 };
 
                 const sequence = ['ballRed', 'snowflake', 'candyCane', 'ballGold', 'snowflake', 'ballGreen'];
-                const count = Math.max(5, Math.min(16, Math.floor(window.innerWidth / 110)));
-                const step = 100 / count;
+                const width = window.innerWidth;
+                const height = window.innerHeight;
+                const isMobile = width <= 768;
 
-                for (let i = 0; i < count; i++) {
-                    const type = sequence[i % sequence.length];
-                    const centerPercent = step * i + step * 0.5;
-                    const cordLen = 22 + ((i * 13) % 34);
-                    const ornSize = type === 'snowflake' ? 36 : 44;
-                    const swingDuration = (3.6 + (i % 4) * 0.65).toFixed(2) + 's';
-                    const swingDelay = ((i % 5) * -0.45).toFixed(2) + 's';
+                function createPiece(index, type, xPx, yPx, sizePx, cordPx) {
+                    const swingDuration = (3.5 + (index % 4) * 0.65).toFixed(2) + 's';
+                    const swingDelay = ((index % 5) * -0.45).toFixed(2) + 's';
 
                     const hanger = document.createElement('div');
                     hanger.className = 'xmas-hanger';
-                    hanger.style.left = `calc(${centerPercent}% - ${ornSize / 2}px)`;
-                    hanger.style.setProperty('--cord-len', `${cordLen}px`);
-                    hanger.style.setProperty('--orn-size', `${ornSize}px`);
+                    hanger.style.left = `${Math.round(xPx)}px`;
+                    hanger.style.top = `${Math.round(yPx)}px`;
+                    hanger.style.setProperty('--cord-len', `${cordPx}px`);
+                    hanger.style.setProperty('--orn-size', `${sizePx}px`);
                     hanger.style.setProperty('--swing-duration', swingDuration);
                     hanger.style.setProperty('--swing-delay', swingDelay);
 
@@ -427,10 +421,57 @@
                     hanger.appendChild(ornament);
                     container.appendChild(hanger);
                 }
+
+                let idx = 0;
+
+                // 1. 頂部邊緣（避開右上語系切換區）
+                const topCount = Math.max(4, Math.min(12, Math.floor((width - 140) / 140)));
+                for (let i = 0; i < topCount; i++) {
+                    const type = sequence[idx % sequence.length];
+                    const sizePx = isMobile ? 28 : (type === 'snowflake' ? 30 : 34);
+                    const cordPx = isMobile ? 12 : (14 + ((idx * 7) % 16));
+                    const usableWidth = Math.max(120, width - 160);
+                    const xPx = 20 + (usableWidth / topCount) * i + (usableWidth / topCount) * 0.5 - sizePx / 2;
+                    createPiece(idx++, type, xPx, 2, sizePx, cordPx);
+                }
+
+                // 2. 左側邊緣
+                const sideCount = Math.max(3, Math.min(7, Math.floor((height - 140) / 150)));
+                for (let i = 0; i < sideCount; i++) {
+                    const type = sequence[idx % sequence.length];
+                    const sizePx = isMobile ? 26 : (type === 'snowflake' ? 28 : 32);
+                    const cordPx = isMobile ? 10 : 12;
+                    const usableHeight = Math.max(120, height - 160);
+                    const yPx = 75 + (usableHeight / sideCount) * i;
+                    createPiece(idx++, type, 4, yPx, sizePx, cordPx);
+                }
+
+                // 3. 右側邊緣
+                for (let i = 0; i < sideCount; i++) {
+                    const type = sequence[idx % sequence.length];
+                    const sizePx = isMobile ? 26 : (type === 'snowflake' ? 28 : 32);
+                    const cordPx = isMobile ? 10 : 12;
+                    const usableHeight = Math.max(120, height - 160);
+                    const yPx = 95 + (usableHeight / sideCount) * i;
+                    const xPx = Math.max(0, width - sizePx - 6);
+                    createPiece(idx++, type, xPx, yPx, sizePx, cordPx);
+                }
+
+                // 4. 底部邊緣
+                const bottomCount = Math.max(4, Math.min(12, Math.floor((width - 80) / 145)));
+                for (let i = 0; i < bottomCount; i++) {
+                    const type = sequence[idx % sequence.length];
+                    const sizePx = isMobile ? 26 : (type === 'snowflake' ? 28 : 32);
+                    const cordPx = isMobile ? 10 : 12;
+                    const usableWidth = Math.max(100, width - 80);
+                    const xPx = 40 + (usableWidth / bottomCount) * i + (usableWidth / bottomCount) * 0.5 - sizePx / 2;
+                    const yPx = Math.max(0, height - sizePx - 20);
+                    createPiece(idx++, type, xPx, yPx, sizePx, cordPx);
+                }
             }
 
-            window.addEventListener('DOMContentLoaded', renderGarland);
-            window.addEventListener('resize', renderGarland);
+            window.addEventListener('DOMContentLoaded', renderPerimeterOrnaments);
+            window.addEventListener('resize', renderPerimeterOrnaments);
         })();
     </script>
     <script type="module" src="app.js"></script>
