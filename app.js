@@ -1048,18 +1048,26 @@ function coreCalcMinutes(d1, t1, d2, t2) {
     const isDayShift = (t1 >= "07:00" && t1 <= "17:30");
     const sWorkTime = isDayShift ? "08:30" : "18:00", eWorkTime = isDayShift ? "17:30" : "02:30";
     const breakStartStr = isDayShift ? "12:00" : "00:00", breakEndStr = isDayShift ? "13:00" : "00:30";
-    let totalMinutes = 0, iterDate = new Date(d1), lastDate = new Date(d2);
+
+    const [y1, m1, day1] = d1.split('-').map(Number);
+    const [y2, m2, day2] = d2.split('-').map(Number);
+    let totalMinutes = 0, iterDate = new Date(y1, m1 - 1, day1), lastDate = new Date(y2, m2 - 1, day2);
+
     while (iterDate <= lastDate) {
-        let dayStr = iterDate.toISOString().split('T')[0], shiftStart = new Date(`${dayStr}T${sWorkTime}`), shiftEnd = new Date(`${dayStr}T${eWorkTime}`);
-        if (!isDayShift) shiftEnd.setDate(shiftEnd.getDate() + 1);
-        let actualStart = new Date(Math.max(startDT, shiftStart)), actualEnd = new Date(Math.min(endDT, shiftEnd));
-        if (actualStart < actualEnd) {
-            let diffMins = (actualEnd - actualStart) / (1000 * 60);
-            let bS = new Date(`${dayStr}T${breakStartStr}`), bE = new Date(`${dayStr}T${breakEndStr}`);
-            if (!isDayShift) { bS.setDate(bS.getDate() + 1); bE.setDate(bE.getDate() + 1); }
-            let intersectStart = new Date(Math.max(actualStart, bS)), intersectEnd = new Date(Math.min(actualEnd, bE));
-            if (intersectStart < intersectEnd) diffMins -= (intersectEnd - intersectStart) / (1000 * 60);
-            totalMinutes += diffMins;
+        const dayOfWeek = iterDate.getDay();
+        if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+            let dayStr = `${iterDate.getFullYear()}-${String(iterDate.getMonth() + 1).padStart(2, '0')}-${String(iterDate.getDate()).padStart(2, '0')}`;
+            let shiftStart = new Date(`${dayStr}T${sWorkTime}`), shiftEnd = new Date(`${dayStr}T${eWorkTime}`);
+            if (!isDayShift) shiftEnd.setDate(shiftEnd.getDate() + 1);
+            let actualStart = new Date(Math.max(startDT, shiftStart)), actualEnd = new Date(Math.min(endDT, shiftEnd));
+            if (actualStart < actualEnd) {
+                let diffMins = (actualEnd - actualStart) / (1000 * 60);
+                let bS = new Date(`${dayStr}T${breakStartStr}`), bE = new Date(`${dayStr}T${breakEndStr}`);
+                if (!isDayShift) { bS.setDate(bS.getDate() + 1); bE.setDate(bE.getDate() + 1); }
+                let intersectStart = new Date(Math.max(actualStart, bS)), intersectEnd = new Date(Math.min(actualEnd, bE));
+                if (intersectStart < intersectEnd) diffMins -= (intersectEnd - intersectStart) / (1000 * 60);
+                totalMinutes += diffMins;
+            }
         }
         iterDate.setDate(iterDate.getDate() + 1);
     }
