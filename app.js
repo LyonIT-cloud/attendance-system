@@ -505,6 +505,37 @@ function formatDuration(minutes) {
     return `${h} 時 ${m} 分`;
 }
 
+// 🕒 格式化 Firestore Timestamp / Date / 字串時間為「YYYY-MM-DD HH:mm」
+function formatRecordDateTime(val) {
+    if (!val) return "-";
+    let d = null;
+    if (typeof val === "object" && typeof val.toDate === "function") {
+        d = val.toDate();
+    } else if (typeof val === "object" && typeof val.seconds === "number") {
+        d = new Date(val.seconds * 1000);
+    } else if (typeof val === "number") {
+        d = new Date(val);
+    } else if (typeof val === "string") {
+        const trimmed = val.trim();
+        if (!trimmed) return "-";
+        const parsed = new Date(trimmed.replace(/-/g, "/"));
+        if (!isNaN(parsed.getTime()) && /^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+            d = parsed;
+        } else {
+            return trimmed;
+        }
+    }
+    if (d && !isNaN(d.getTime())) {
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        const hh = String(d.getHours()).padStart(2, "0");
+        const min = String(d.getMinutes()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+    }
+    return String(val);
+}
+
 function safeGet(obj, keys, defaultVal = "") {
     for (let key of keys) { if (obj[key] !== undefined && obj[key] !== null && obj[key] !== "") return obj[key]; }
     return defaultVal;
@@ -1005,7 +1036,7 @@ window.searchPersonalRecords = async () => {
     if (!rawQueryId) return alert("請輸入工號！");
     const upperQueryId = rawQueryId.toUpperCase();
     const tbody = document.getElementById('personalTableBody'), resultArea = document.getElementById('personalResultArea');
-    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center">查詢中...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center">查詢中...</td></tr>';
     resultArea.style.display = 'block';
     try {
         const q1 = query(collection(db, "formEntries"), where("id", "==", rawQueryId)), q2 = query(collection(db, "formEntries"), where("id", "==", upperQueryId));
@@ -1015,22 +1046,26 @@ window.searchPersonalRecords = async () => {
         personalRecords = Array.from(resultMap.values()).sort((a, b) => (safeGet(b, ['sDate', 'startDate']) || "").localeCompare(safeGet(a, ['sDate', 'startDate']) || ""));
         window.renderPersonalTable();
         await loadPersonalAnnualLeave(upperQueryId, personalRecords);
-    } catch (e) { tbody.innerHTML = `<tr><td colspan="9">查詢失敗：${e.message}</td></tr>`; }
+    } catch (e) { tbody.innerHTML = `<tr><td colspan="11">查詢失敗：${e.message}</td></tr>`; }
 };
 
 window.renderPersonalTable = () => {
     const tbody = document.getElementById('personalTableBody');
-    if (personalRecords.length === 0) { tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:20px;">查無紀錄</td></tr>`; return; }
+    if (personalRecords.length === 0) { tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:20px;">查無紀錄</td></tr>`; return; }
     tbody.innerHTML = personalRecords.map(r => {
         const sd = safeGet(r, ['sDate', 'startDate']), ed = safeGet(r, ['eDate', 'endDate']), st = safeGet(r, ['sTime', 'startTime']), et = safeGet(r, ['eTime', 'endTime']);
         const statusClass = r.status === '批准' ? 'status-approved' : (r.status === '退件' ? 'status-rejected' : 'status-pending');
-        return `<tr>
+        const createdTimeText = formatRecordDateTime(r.createdAt);
+        const approveTimeText = formatRecordDateTime(r.approveTime);
+        return `<tr data-audit-synced="1">
             <td>${r.dept || '-'}</td>
             <td style="font-weight:600;">${r.id || '-'}</td>
             <td>${r.name}</td>
             <td>${r.leaveType}</td>
             <td style="font-size:12px;">${(sd === ed) ? `${sd} ${st}~${et}` : `${sd}${st} ~ ${ed}${et}`}</td>
             <td style="font-weight:bold; color:var(--primary);">${r.displayDuration || formatDuration(r.duration)}</td>
+            <td class="audit-time-cell" style="font-size:12px; white-space:nowrap;">${createdTimeText}</td>
+            <td class="audit-time-cell" style="font-size:12px; white-space:nowrap;">${approveTimeText}</td>
             <td>${getPhotoHtml(r)}</td>
             <td class="status-badge ${statusClass}">${r.status}</td>
             <td>
