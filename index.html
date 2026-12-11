@@ -6,6 +6,84 @@
     <title>鼎顓電子 - 員工出勤 management 系統</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <link rel="stylesheet" href="style.css">
+    <style>
+        /* 側邊欄收合與表格空間優化（不更動既有樣式，僅補強收合與橫向捲動） */
+        body.sidebar-collapsed .sidebar {
+            width: 0 !important;
+            min-width: 0 !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            overflow: hidden !important;
+            border-right: none !important;
+        }
+
+        body.sidebar-collapsed .main-content {
+            margin-left: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+
+        .main-content {
+            min-width: 0;
+        }
+
+        .btn-sidebar-toggle {
+            background: rgba(56, 189, 248, 0.16);
+            color: #e0f2fe;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+
+        .btn-sidebar-toggle:hover {
+            background: rgba(56, 189, 248, 0.28);
+        }
+
+        .floating-expand-sidebar-btn {
+            display: none;
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            z-index: 9990;
+            background: rgba(15, 23, 42, 0.92);
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+        }
+
+        body.sidebar-collapsed .floating-expand-sidebar-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .sidebar-top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .sidebar-top-bar h1 {
+            margin: 0;
+        }
+
+        .audit-time-cell {
+            font-size: 12px;
+            white-space: nowrap;
+        }
+    </style>
 </head>
 <body>
 
@@ -30,6 +108,11 @@
 
     <!-- 🎄 聖誕垂落感頂部裝飾（弧形燈串 + 左右松枝紅果 + 高低錯落珠串吊飾） -->
     <div id="xmas-cascade-banner" class="xmas-cascade-banner" aria-hidden="true"></div>
+
+    <!-- 側邊欄收合時可在左上角隨時點開 -->
+    <button id="floatingExpandSidebarBtn" type="button" class="floating-expand-sidebar-btn" onclick="toggleSidebar(false)" title="展開左側選單">
+        ☰ 展開選單
+    </button>
 
     <div class="lang-switcher">
         <button class="btn-lang" onclick="changeLanguage('zh')">繁體</button>
@@ -81,7 +164,12 @@
     </div>
 
     <div class="sidebar">
-        <h1 data-vi="CÔNG TY ĐỈNH CHUYÊN">鼎顓電子</h1>
+        <div class="sidebar-top-bar">
+            <h1 data-vi="CÔNG TY ĐỈNH CHUYÊN">鼎顓電子</h1>
+            <button id="toggleSidebarBtn" type="button" class="btn-sidebar-toggle" onclick="toggleSidebar()" title="收合/展開左側選單">
+                ◀ 收合
+            </button>
+        </div>
         <div id="nav-dashboard" class="nav-item active" onclick="switchPage('dashboard')" data-vi="📝 Nghỉ phép">📝 請假申請</div>
         <div class="nav-item" onclick="openMemberListModal()" data-vi="👥 Danh sách nhân viên" style="color: #38bdf8;">👥 部門現有成員</div>
         <div id="nav-personal" class="nav-item" onclick="switchPage('personal')" data-vi="🔍 Tra cứu">🔍 個人紀錄查詢</div>
@@ -295,8 +383,22 @@
                 </div>
                 <div id="personalResultArea" style="display:none; margin-top: 20px;">
                     <div class="table-wrapper">
-                        <table style="min-width: 600px;">
-                            <thead><tr><th>部門</th><th>工號</th><th>姓名</th><th>假別</th><th>區間</th><th>時數</th><th>證明</th><th>狀態</th><th>選項變更</th></tr></thead>
+                        <table style="min-width: 820px;">
+                            <thead>
+                                <tr>
+                                    <th>部門</th>
+                                    <th>工號</th>
+                                    <th>姓名</th>
+                                    <th>假別</th>
+                                    <th>區間</th>
+                                    <th>時數</th>
+                                    <th>請假單送出時間</th>
+                                    <th>主管簽核時間</th>
+                                    <th>證明</th>
+                                    <th>狀態</th>
+                                    <th>選項變更</th>
+                                </tr>
+                            </thead>
                             <tbody id="personalTableBody"></tbody>
                         </table>
                     </div>
@@ -492,6 +594,74 @@
             window.addEventListener('DOMContentLoaded', renderCascadeBanner);
             window.addEventListener('resize', renderCascadeBanner);
         })();
+
+        // 左側選單收合 / 展開
+        function toggleSidebar(forceCollapsed) {
+            const shouldCollapse = typeof forceCollapsed === 'boolean'
+                ? forceCollapsed
+                : !document.body.classList.contains('sidebar-collapsed');
+
+            document.body.classList.toggle('sidebar-collapsed', shouldCollapse);
+            const btn = document.getElementById('toggleSidebarBtn');
+            if (btn) {
+                btn.textContent = shouldCollapse ? '▶ 展開' : '◀ 收合';
+            }
+        }
+
+        // 格式化送出時間 (createdAt) 與主管簽核時間 (approveTime)
+        window.formatAuditTime = function(val) {
+            if (!val) return '-';
+            if (typeof val === 'object' && typeof val.toDate === 'function') {
+                return val.toDate().toLocaleString('zh-TW', { hour12: false });
+            }
+            if (typeof val === 'object' && typeof val.seconds === 'number') {
+                return new Date(val.seconds * 1000).toLocaleString('zh-TW', { hour12: false });
+            }
+            const parsed = new Date(val);
+            if (!Number.isNaN(parsed.getTime()) && typeof val !== 'string') {
+                return parsed.toLocaleString('zh-TW', { hour12: false });
+            }
+            return String(val);
+        };
+
+        // 協助同步 #personalTableBody 每一列補上「請假單送出時間」與「主管簽核時間」兩格
+        // 若 app.js 渲染完畢，可透過 MutationObserver 或呼叫 window.syncPersonalAuditColumns(records) 自動填入
+        window.syncPersonalAuditColumns = function(records) {
+            const tbody = document.getElementById('personalTableBody');
+            if (!tbody) return;
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            rows.forEach((tr, idx) => {
+                if (tr.dataset.auditSynced === '1') return;
+                const cells = Array.from(tr.children);
+                // 原有 9 欄：部門(0), 工號(1), 姓名(2), 假別(3), 區間(4), 時數(5), 證明(6), 狀態(7), 選項變更(8)
+                if (cells.length === 9) {
+                    const rec = Array.isArray(records) ? records[idx] : null;
+                    const createdRaw = rec?.createdAt ?? tr.dataset.createdAt ?? '';
+                    const approvedRaw = rec?.approveTime ?? tr.dataset.approveTime ?? '';
+
+                    const tdCreated = document.createElement('td');
+                    tdCreated.className = 'audit-time-cell';
+                    tdCreated.textContent = window.formatAuditTime(createdRaw);
+
+                    const tdApproved = document.createElement('td');
+                    tdApproved.className = 'audit-time-cell';
+                    tdApproved.textContent = window.formatAuditTime(approvedRaw);
+
+                    tr.insertBefore(tdCreated, cells[6]);
+                    tr.insertBefore(tdApproved, cells[6]);
+                    tr.dataset.auditSynced = '1';
+                }
+            });
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const tbody = document.getElementById('personalTableBody');
+            if (!tbody) return;
+            const observer = new MutationObserver(() => {
+                window.syncPersonalAuditColumns();
+            });
+            observer.observe(tbody, { childList: true });
+        });
     </script>
     <script type="module" src="app.js"></script>
 </body>
